@@ -1,0 +1,29 @@
+# Environnement et produits de compilation
+.venv/
+build/
+dist/
+*.spec
+__pycache__/
+*.pyc
+.nicegui/
+
+# Données de travail locales : base, exports produits, sessions.
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+emplacement.txt
+session.key
+erreur.log
+
+# Documents de travail et jeux de données réels.
+#
+# IMPORTANT : sources/ contient l'export des séjours de l'établissement, donc
+# l'identité de personnes hospitalisées, et des documents ATIH qui ne sont pas
+# redistribuables. Rien de tout cela n'a sa place dans un dépôt public. Le
+# format attendu est illustré par exemples/export_sejours_exemple.csv, qui est
+# entièrement inventé et produit par outils/exemple_export.py.
+sources/
+
+# Tout export de séjours déposé par mégarde à la racine du dépôt.
+/*.csv
