@@ -1,0 +1,3 @@
+# Nécessaire uniquement pour fabriquer l'exécutable (construire.py).
+# Le programme lui-même n'a besoin que de requirements.txt.
+pyinstaller==6.22.3

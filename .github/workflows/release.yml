@@ -1,0 +1,112 @@
+# Compile TransComp et publie l'exécutable quand une version est marquée.
+#
+# Pourquoi passer par GitHub plutôt que déposer à la main le binaire compilé sur
+# le poste : celui qui télécharge l'exécutable peut vérifier d'où il sort. Le
+# pas « Attestation de provenance » lie le binaire au dépôt et au commit exacts
+# qui l'ont produit, et cette attestation se contrôle avec :
+#
+#     gh attestation verify TransComp.exe --repo EPSM-Morbihan/TransComp
+#
+# Attention : cela ne remplace pas une signature Authenticode. Windows affichera
+# toujours l'avertissement SmartScreen au premier lancement.
+
+name: Publication
+
+on:
+  push:
+    tags:
+      - "v*"
+  # Rattrapage : permet de publier un tag déjà poussé, donc antérieur à ce
+  # fichier. Sans cela, il faudrait détruire le tag et le refaire.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag à publier, par exemple v2026-1"
+        required: true
+        default: "v2026-1"
+
+permissions:
+  contents: write        # créer la Release
+  id-token: write        # signer l'attestation
+  attestations: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+
+    env:
+      # Le tag demandé à la main, ou celui dont la poussée a déclenché le job.
+      VERSION: ${{ inputs.tag || github.ref_name }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # Le script de compilation refuse de tourner hors environnement virtuel,
+      # pour ne pas installer PyInstaller dans le Python du système. On lui en
+      # donne un, exactement comme sur un poste.
+      - name: Environnement virtuel
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python.exe -m pip install --upgrade pip
+          .venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-build.txt
+
+      - name: Contrôles
+        run: .venv\Scripts\python.exe tests\test_services.py
+
+      - name: Compilation
+        run: .venv\Scripts\python.exe construire.py
+
+      - name: Attestation de provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/TransComp.exe
+
+      # gh est préinstallé sur les exécuteurs GitHub, et GITHUB_TOKEN suffit :
+      # aucun jeton personnel n'a à être déposé dans le dépôt.
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          empreinte=$(cut -d' ' -f1 dist/TransComp.exe.sha256)
+          cat > notes.md <<NOTES
+          Exécutable Windows de TransComp, version \`${VERSION#v}\`.
+
+          Aucune installation : le fichier se pose où l'on veut et se lance par
+          un double-clic. Au premier lancement, le programme demande où ranger
+          les données.
+
+          **SHA-256**
+
+          \`\`\`
+          $empreinte
+          \`\`\`
+
+          À vérifier après téléchargement :
+
+          \`\`\`powershell
+          Get-FileHash .\TransComp.exe -Algorithm SHA256
+          \`\`\`
+
+          **Provenance** — ce binaire a été compilé par GitHub depuis le code de
+          ce dépôt, au tag \`$VERSION\`. L'attestation se vérifie avec :
+
+          \`\`\`powershell
+          gh attestation verify .\TransComp.exe --repo $GITHUB_REPOSITORY
+          \`\`\`
+
+          L'exécutable n'est pas signé par un certificat Authenticode : Windows
+          affichera un avertissement SmartScreen au premier lancement
+          (« Informations complémentaires », puis « Exécuter quand même »).
+          NOTES
+          gh release create "$VERSION" \
+            dist/TransComp.exe \
+            dist/TransComp.exe.sha256 \
+            --title "TransComp ${VERSION#v}" \
+            --notes-file notes.md

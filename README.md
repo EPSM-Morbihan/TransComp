@@ -348,7 +348,16 @@ pas.
 
 ## Compilation en exécutable Windows
 
-Tout tient dans un script, à lancer depuis l'environnement virtuel :
+L'exécutable de chaque version est publié sur la
+[page des releases](https://github.com/EPSM-Morbihan/TransComp/releases) : il
+n'y a rien à compiler pour s'en servir.
+
+Pour le fabriquer soi-même, tout tient dans un script, à lancer depuis
+l'environnement virtuel :
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+```
 
 ```powershell
 .venv\Scripts\python.exe construire.py
@@ -416,6 +425,23 @@ Get-FileHash .\TransComp.exe -Algorithm SHA256
 Il n'y a pas de signature électronique de l'établissement : Windows SmartScreen
 affichera un avertissement au premier lancement (« Informations complémentaires »,
 puis « Exécuter quand même »).
+
+### D'où vient l'exécutable publié
+
+Pousser un tag `vAAAA-N` déclenche `.github/workflows/release.yml` : GitHub
+installe les dépendances, passe les tests, compile, puis crée la release avec
+le binaire et son empreinte. Le binaire publié est donc compilé par GitHub, à
+partir du code de ce dépôt — et non déposé à la main depuis un poste.
+
+Ce que cela permet à qui le télécharge :
+
+```powershell
+gh attestation verify .\TransComp.exe --repo EPSM-Morbihan/TransComp
+```
+
+L'attestation de provenance relie le binaire au dépôt et au commit exacts qui
+l'ont produit. Elle ne remplace pas une signature Authenticode, qui seule ferait
+disparaître l'avertissement SmartScreen.
 
 ---
 
