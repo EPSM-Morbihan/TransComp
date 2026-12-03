@@ -110,8 +110,8 @@ def _etat_export() -> None:
             "déposer **dans le dossier de travail**, sous le nom qu'il porte : "
             "c'est le fichier `.csv` le "
             "plus récent qui fait foi. Il doit comporter les colonnes "
-            "**IEP (n°)**, **Patient**, **Date de naissance**, **Fin de "
-            "séjour** et **Début de séjour** ; le séparateur, tabulation ou "
+            "**N° de séjour**, **Patient**, **Date de naissance**, **Début "
+            "de séjour** et **Fin de séjour** ; le séparateur, tabulation ou "
             "point-virgule, est reconnu tout seul. Le fichier est relu au "
             "lancement, puis avant chaque contrôle s'il a changé entre-temps.",
             "table_view",
@@ -158,18 +158,19 @@ def _etat_export() -> None:
                     "pour éviter toute confusion."
                 ).classes("text-sm text-amber-900 leading-snug")
 
-        if base.colonne_identifiant != "IEP":
+        if base.colonne_identifiant != "N° de séjour":
             with ui.row().classes(
                 "w-full items-start gap-2 no-wrap bg-amber-50 border "
                 "border-amber-200 rounded px-3 py-2"
             ):
                 ui.icon("warning").classes("text-amber-800")
                 ui.label(
-                    "L'export fournit une colonne « IPP » et non « IEP ». Le "
-                    "fichier ATIH doit contenir le numéro administratif de séjour "
-                    "(IEP) : tant que l'export n'est pas corrigé, les lignes "
-                    "produites porteront l'identifiant permanent du patient, ce "
-                    "qui empêchera le rattachement au RPS."
+                    "L'export fournit une colonne « IPP » et non "
+                    "« N° de séjour ». Le fichier ATIH doit contenir le numéro "
+                    "administratif de séjour : tant que l'export n'est pas "
+                    "corrigé, les lignes produites porteront l'identifiant "
+                    "permanent du patient, ce qui empêchera le rattachement "
+                    "au RPS."
                 ).classes("text-sm text-amber-900 leading-snug")
 
         if base.perime:
@@ -228,18 +229,8 @@ def _emplacement(compte: services.Compte) -> None:
             "l'historique entier.",
             "folder_open",
         )
-        with ui.row().classes("w-full items-center gap-2 no-wrap"):
-            champ = ui.input("Chemin du dossier", value=str(dossier))
-            champ.classes("grow").props("outlined dense")
-
-            async def parcourir() -> None:
-                choix = await commun.choisir_dossier(champ.value)
-                if choix:
-                    champ.value = choix
-
-            ui.button("Parcourir", icon="folder_open", on_click=parcourir).props(
-                "outline no-caps"
-            )
+        champ = ui.input("Chemin du dossier", value=str(dossier))
+        champ.classes("w-full").props("outlined dense")
 
         with ui.grid(columns=3).classes("w-full gap-x-8 gap-y-2"):
             contenu = [

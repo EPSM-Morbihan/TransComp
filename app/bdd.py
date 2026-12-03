@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS parametres (
 
 CREATE TABLE IF NOT EXISTS transports (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    iep             TEXT    NOT NULL,
+    numero_sejour             TEXT    NOT NULL,
     nom             TEXT    NOT NULL,
     prenom          TEXT    NOT NULL,
     date_naissance  TEXT,
@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS transports (
 );
 
 CREATE INDEX IF NOT EXISTS idx_transports_date ON transports(date_transport);
-CREATE INDEX IF NOT EXISTS idx_transports_iep  ON transports(iep);
+CREATE INDEX IF NOT EXISTS idx_transports_numero_sejour  ON transports(numero_sejour);
 
 CREATE TABLE IF NOT EXISTS generations (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -247,7 +247,7 @@ def nombre_admins_actifs() -> int:
 
 def enregistrer_transport(donnees: dict[str, Any]) -> int:
     colonnes = (
-        "iep", "nom", "prenom", "date_naissance", "date_transport", "code_forfait",
+        "numero_sejour", "nom", "prenom", "date_naissance", "date_transport", "code_forfait",
         "trajets", "km_aller", "km_retour", "km_total", "classe_distance",
         "commentaire", "cree_par", "cree_le",
     )
@@ -299,7 +299,7 @@ def lister_transports(
         motif_nom = f"%{echapper(sans_accent_majuscules(recherche))}%"
         motif_iep = f"%{echapper(recherche.strip().upper())}%"
         clauses.append(
-            "(iep LIKE ? ESCAPE '!' OR nom LIKE ? ESCAPE '!' "
+            "(numero_sejour LIKE ? ESCAPE '!' OR nom LIKE ? ESCAPE '!' "
             "OR prenom LIKE ? ESCAPE '!')"
         )
         parametres.extend([motif_iep, motif_nom, motif_nom])
@@ -315,14 +315,14 @@ def lister_transports(
 
 
 def doublons_potentiels(
-    iep: str, date_transport: dt.date, code_forfait: str
+    numero_sejour: str, date_transport: dt.date, code_forfait: str
 ) -> list[sqlite3.Row]:
     """Transports déjà saisis pour le même patient, le même jour, le même forfait."""
     with connexion() as conn:
         return conn.execute(
-            "SELECT * FROM transports WHERE iep = ? AND date_transport = ? "
+            "SELECT * FROM transports WHERE numero_sejour = ? AND date_transport = ? "
             "AND code_forfait = ?",
-            (iep, date_transport.isoformat(), code_forfait),
+            (numero_sejour, date_transport.isoformat(), code_forfait),
         ).fetchall()
 
 

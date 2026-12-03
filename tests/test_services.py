@@ -109,24 +109,24 @@ for p in base.patients.values():
         break
 verifier(f"patient present trouve : {patient.libelle() if patient else 'AUCUN'}", patient is not None)
 
-refus_attendu("IEP inconnu",
+refus_attendu("n° de séjour inconnu",
               lambda: services.controler_saisie("ZZZ999", aujourdhui, "ST1", services.ALLER, 10))
 refus_attendu("date dans le futur",
-              lambda: services.controler_saisie(patient.iep, aujourdhui + dt.timedelta(days=1), "ST1", services.ALLER, 10))
+              lambda: services.controler_saisie(patient.numero_sejour, aujourdhui + dt.timedelta(days=1), "ST1", services.ALLER, 10))
 refus_attendu("date hors fenetre de conservation",
-              lambda: services.controler_saisie(patient.iep, dt.date(2019, 5, 2), "ST1", services.ALLER, 10))
+              lambda: services.controler_saisie(patient.numero_sejour, dt.date(2019, 5, 2), "ST1", services.ALLER, 10))
 refus_attendu("forfait fantaisiste",
-              lambda: services.controler_saisie(patient.iep, aujourdhui, "ST9", services.ALLER, 10))
+              lambda: services.controler_saisie(patient.numero_sejour, aujourdhui, "ST9", services.ALLER, 10))
 refus_attendu("distance nulle",
-              lambda: services.controler_saisie(patient.iep, aujourdhui, "ST1", services.ALLER, 0))
+              lambda: services.controler_saisie(patient.numero_sejour, aujourdhui, "ST1", services.ALLER, 0))
 refus_attendu("distance non numerique",
-              lambda: services.controler_saisie(patient.iep, aujourdhui, "ST1", services.ALLER, "vingt"))
+              lambda: services.controler_saisie(patient.numero_sejour, aujourdhui, "ST1", services.ALLER, "vingt"))
 refus_attendu("distance aberrante",
-              lambda: services.controler_saisie(patient.iep, aujourdhui, "ST1", services.ALLER, 5000))
+              lambda: services.controler_saisie(patient.numero_sejour, aujourdhui, "ST1", services.ALLER, 5000))
 refus_attendu("ST2 en aller simple (doit etre aller-retour)",
-              lambda: services.controler_saisie(patient.iep, aujourdhui, "ST2", services.ALLER, 10))
+              lambda: services.controler_saisie(patient.numero_sejour, aujourdhui, "ST2", services.ALLER, 10))
 refus_attendu("ST1 en aller-retour (doit etre simple)",
-              lambda: services.controler_saisie(patient.iep, aujourdhui, "ST1", services.ALLER_RETOUR, 10))
+              lambda: services.controler_saisie(patient.numero_sejour, aujourdhui, "ST1", services.ALLER_RETOUR, 10))
 
 # patient connu mais non present a la date
 clos = None
@@ -139,23 +139,23 @@ for p in base.patients.values():
         break
 if clos and clos[1] <= aujourdhui and clos[1] >= bdd.date_limite_conservation():
     refus_attendu("patient connu mais non hospitalise ce jour-la",
-                  lambda: services.controler_saisie(clos[0].iep, clos[1], "ST1", services.ALLER, 10))
+                  lambda: services.controler_saisie(clos[0].numero_sejour, clos[1], "ST1", services.ALLER, 10))
 
 print("\n  -- saisies acceptees --")
-a1 = services.controler_saisie(patient.iep, aujourdhui, "ST1", services.ALLER, 18)
+a1 = services.controler_saisie(patient.numero_sejour, aujourdhui, "ST1", services.ALLER, 18)
 verifier(f"ST1 18 km -> classe {a1.classe.code}, total {a1.km_total:g} km", a1.classe.code == "01" and a1.km_total == 18)
-a2 = services.controler_saisie(patient.iep, aujourdhui, "ST2", services.ALLER_RETOUR, 12)
+a2 = services.controler_saisie(patient.numero_sejour, aujourdhui, "ST2", services.ALLER_RETOUR, 12)
 verifier(f"ST2 12 km aller-retour -> {a2.km_total:g} km, classe {a2.classe.code}", a2.km_total == 24 and a2.classe.code == "07")
-a3 = services.controler_saisie(patient.iep, aujourdhui, "ST3", services.ALLER, 12)
+a3 = services.controler_saisie(patient.numero_sejour, aujourdhui, "ST3", services.ALLER, 12)
 verifier(f"ST3 aller seul 12 km -> {a3.km_total:g} km, classe {a3.classe.code}", a3.km_total == 12 and a3.classe.code == "06")
-a4 = services.controler_saisie(patient.iep, aujourdhui, "ST3", services.ALLER_RETOUR, "12,5")
+a4 = services.controler_saisie(patient.numero_sejour, aujourdhui, "ST3", services.ALLER_RETOUR, "12,5")
 verifier(f"ST3 aller-retour 12,5 km (virgule) -> {a4.km_total:g} km, classe {a4.classe.code}", a4.km_total == 25 and a4.classe.code == "07")
 verifier(f"ligne ATIH de 63 caracteres : {a1.ligne_atih!r}", len(a1.ligne_atih) == 63)
 
 services.enregistrer(a1, par="ambulancier1")
 services.enregistrer(a2, par="ambulancier1")
 verifier("2 transports enregistres", bdd.compter_transports() == 2)
-a5 = services.controler_saisie(patient.iep, aujourdhui, "ST1", services.ALLER, 18)
+a5 = services.controler_saisie(patient.numero_sejour, aujourdhui, "ST1", services.ALLER, 18)
 verifier(f"doublon signale ({len(a5.doublons)} deja saisi)", len(a5.doublons) == 1)
 
 print("\n=== 4 bis. Trajets deduits des reponses utilisateur ===")
@@ -176,10 +176,10 @@ for libelle, arguments, attendu in cas_trajets:
 
 print("\n  -- consequences a la saisie --")
 refus_attendu("permission faite par ses propres moyens (aller et retour)",
-              lambda: services.controler_saisie(patient.iep, aujourdhui, "ST3",
+              lambda: services.controler_saisie(patient.numero_sejour, aujourdhui, "ST3",
                                                 TE("ST3", False, False), 12))
 refus_attendu("ST3 dont une question est sans reponse",
-              lambda: services.controler_saisie(patient.iep, aujourdhui, "ST3",
+              lambda: services.controler_saisie(patient.numero_sejour, aujourdhui, "ST3",
                                                 TE("ST3", True, None), 12))
 
 cas_km = [
@@ -191,7 +191,7 @@ cas_km = [
 ]
 for libelle, arguments, distance, km_attendu, classe_attendue in cas_km:
     apercu = services.controler_saisie(
-        patient.iep, aujourdhui, arguments[0], TE(*arguments), distance
+        patient.numero_sejour, aujourdhui, arguments[0], TE(*arguments), distance
     )
     conforme = apercu.km_total == km_attendu and apercu.classe.code == classe_attendue
     verifier(
@@ -203,7 +203,7 @@ for libelle, arguments, distance, km_attendu, classe_attendue in cas_km:
 
 avant_aucun = bdd.compter_transports()
 try:
-    services.controler_saisie(patient.iep, aujourdhui, "ST3", services.AUCUN, 12)
+    services.controler_saisie(patient.numero_sejour, aujourdhui, "ST3", services.AUCUN, 12)
 except services.ErreurSaisie:
     pass
 verifier("aucune ligne creee pour un transport non facturable",
@@ -250,17 +250,17 @@ for nom, contenu in sha_avant.items():
              chemin.exists() and chemin.read_bytes() == contenu)
 
 # le garde-fou kilometrique porte sur la distance saisie, pas sur le total
-a_long = services.controler_saisie(patient.iep, aujourdhui, "ST2",
+a_long = services.controler_saisie(patient.numero_sejour, aujourdhui, "ST2",
                                    services.ALLER_RETOUR, 1500)
 verifier(f"aller-retour de 1500 km accepte -> {a_long.km_total:g} km retenus",
          a_long.km_total == 3000, "refuse a tort par le plafond de saisie")
 refus_attendu("distance d'un trajet au-dela du plafond",
-              lambda: services.controler_saisie(patient.iep, aujourdhui, "ST1",
+              lambda: services.controler_saisie(patient.numero_sejour, aujourdhui, "ST1",
                                                 services.ALLER, 2500))
 
 # la recherche doit retrouver un nom accentue tape avec ses accents
 bdd.enregistrer_transport({
-    "iep": "ACC-1", "nom": "LEFEVRE", "prenom": "NOEL", "date_naissance": None,
+    "numero_sejour": "ACC-1", "nom": "LEFEVRE", "prenom": "NOEL", "date_naissance": None,
     "date_transport": aujourdhui.isoformat(), "code_forfait": "ST1",
     "trajets": services.ALLER, "km_aller": 10, "km_retour": 0, "km_total": 10,
     "classe_distance": "01", "commentaire": None,
@@ -275,7 +275,7 @@ verifier("le joker % n'est pas interprete",
 
 print("\n=== 6. Purge 18 mois ===")
 bdd.enregistrer_transport({
-    "iep": patient.iep, "nom": "TEST", "prenom": "Ancien", "date_naissance": None,
+    "numero_sejour": patient.numero_sejour, "nom": "TEST", "prenom": "Ancien", "date_naissance": None,
     "date_transport": (bdd.date_limite_conservation() - dt.timedelta(days=1)).isoformat(),
     "code_forfait": "ST1", "trajets": services.ALLER, "km_aller": 5, "km_retour": 0,
     "km_total": 5, "classe_distance": "01", "commentaire": None,

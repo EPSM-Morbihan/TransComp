@@ -489,7 +489,7 @@ class Apercu:
 
 
 def controler_saisie(
-    iep: str,
+    numero_sejour: str,
     date_transport: dt.date | None,
     code_forfait: str,
     trajets: str,
@@ -529,9 +529,9 @@ def controler_saisie(
         raise ErreurSaisie(
             "Impossible de contrôler la présence du patient : " + etat.erreur
         )
-    if not (iep or "").strip():
+    if not (numero_sejour or "").strip():
         raise ErreurSaisie("Aucun patient n'a été sélectionné.")
-    controle = etat.base.controler(iep, date_transport)
+    controle = etat.base.controler(numero_sejour, date_transport)
     if not controle.ok:
         raise ErreurSaisie(controle.message)
 
@@ -594,13 +594,13 @@ def controler_saisie(
     # -- ligne ATIH ------------------------------------------------------
     try:
         ligne = atih.construire_ligne(
-            finess(), controle.patient.iep, date_transport, code_forfait, classe.code
+            finess(), controle.patient.numero_sejour, date_transport, code_forfait, classe.code
         )
     except atih.ErreurFormat as exc:
         raise ErreurSaisie(str(exc)) from None
 
     doublons = bdd.doublons_potentiels(
-        controle.patient.iep, date_transport, code_forfait
+        controle.patient.numero_sejour, date_transport, code_forfait
     )
 
     return Apercu(
@@ -624,7 +624,7 @@ def enregistrer(apercu: Apercu, par: str, commentaire: str = "") -> int:
     km_retour = apercu.distance_simple if apercu.trajets in (RETOUR, ALLER_RETOUR) else 0.0
     identifiant = bdd.enregistrer_transport(
         {
-            "iep": apercu.patient.iep,
+            "numero_sejour": apercu.patient.numero_sejour,
             "nom": atih.sans_accent_majuscules(apercu.patient.nom),
             "prenom": atih.sans_accent_majuscules(apercu.patient.prenom),
             "date_naissance": (
@@ -646,7 +646,7 @@ def enregistrer(apercu: Apercu, par: str, commentaire: str = "") -> int:
     )
     bdd.journaliser(
         "saisie_transport",
-        f"IEP {apercu.patient.iep}, {apercu.date_transport:%d/%m/%Y}, "
+        f"Séjour {apercu.patient.numero_sejour}, {apercu.date_transport:%d/%m/%Y}, "
         f"{apercu.code_forfait}, {apercu.km_total:g} km ({nb} trajet(s)), "
         f"classe {apercu.classe.code}.",
         par,
@@ -661,7 +661,7 @@ def supprimer(identifiant: int, par: str) -> None:
     bdd.supprimer_transport(identifiant)
     bdd.journaliser(
         "suppression_transport",
-        f"IEP {ligne['iep']}, {ligne['date_transport']}, {ligne['code_forfait']}.",
+        f"Séjour {ligne['numero_sejour']}, {ligne['date_transport']}, {ligne['code_forfait']}.",
         par,
     )
 
@@ -729,12 +729,12 @@ def generer_fichier(par: str, aujourdhui: dt.date | None = None) -> Fichier:
 
     # Tri chronologique croissant pour un fichier lisible.
     enregistrements = sorted(
-        enregistrements, key=lambda r: (r["date_transport"], r["iep"], r["id"])
+        enregistrements, key=lambda r: (r["date_transport"], r["numero_sejour"], r["id"])
     )
     lignes = [
         atih.construire_ligne(
             numero_finess,
-            r["iep"],
+            r["numero_sejour"],
             dt.date.fromisoformat(r["date_transport"]),
             r["code_forfait"],
             r["classe_distance"],

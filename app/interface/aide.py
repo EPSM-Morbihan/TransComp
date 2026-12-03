@@ -49,7 +49,7 @@ l'établissement prescripteur (article 80 de la LFSS pour 2017).
 En psychiatrie, ces transports sont déclarés à l'ATIH sous forme de
 **suppléments transport**, dans un fichier complémentaire appelé
 **FICHCOMP Transports**, rattaché au séjour par le **numéro administratif de
-séjour (IEP)**.
+séjour**.
 
 Ce programme remplace la saisie dans un tableur : il contrôle chaque transport
 au moment de la saisie, puis produit directement le fichier `.txt` au format
@@ -270,7 +270,7 @@ utilisées sont remplies d'espaces.
             {"champ": "Type de prestation", "taille": 2, "pos": "10 à 11",
              "contenu": "toujours 17"},
             {"champ": "N° administratif de séjour", "taille": 20, "pos": "12 à 31",
-             "contenu": "IEP, repris de l'export des séjours"},
+             "contenu": "n° de séjour, repris de l'export"},
             {"champ": "Filler", "taille": 9, "pos": "32 à 40", "contenu": "espaces"},
             {"champ": "Date de transport aller", "taille": 8, "pos": "41 à 48",
              "contenu": "JJMMAAAA"},
@@ -360,7 +360,7 @@ def _section_problemes() -> None:
                 "L'export des séjours est produit deux fois par jour. Une "
                 "admission de la journée peut ne pas encore y figurer : "
                 "attendez l'export suivant. Vérifiez aussi l'orthographe du nom, "
-                "et essayez la recherche par IEP.",
+                "et essayez la recherche par n° de séjour.",
             ),
             (
                 "le programme refuse d'enregistrer un transport",
@@ -371,7 +371,7 @@ def _section_problemes() -> None:
             ),
             (
                 "le patient a changé de numéro de séjour",
-                "Chaque séjour a son propre IEP. Sélectionnez bien le dossier "
+                "Chaque séjour a son propre numéro. Sélectionnez bien le dossier "
                 "correspondant à la période du transport : la carte du patient "
                 "affiche les dates du séjour retenu.",
             ),

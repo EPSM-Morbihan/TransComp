@@ -16,7 +16,7 @@ from .. import atih, sejours, services
 from . import commun
 
 MODE_NOM = "nom"
-MODE_IEP = "iep"
+MODE_SEJOUR = "numero_sejour"
 
 OUI = "oui"
 NON = "non"
@@ -101,7 +101,7 @@ def page_saisie() -> None:
         def recapitulatif() -> None:
             try:
                 apercu = services.controler_saisie(
-                    iep=etat["patient"].iep if etat["patient"] else "",
+                    numero_sejour=etat["patient"].numero_sejour if etat["patient"] else "",
                     date_transport=commun.lire_date(champ_date.value),
                     code_forfait=etat["forfait"] or "",
                     trajets=etat["trajets"] or "",
@@ -137,7 +137,7 @@ def page_saisie() -> None:
                         ui.label(valeur).classes("text-sm text-slate-800 leading-snug")
 
                 ligne("Patient", apercu.patient.nom_complet)
-                ligne("N° administratif de séjour (IEP)", apercu.patient.iep)
+                ligne("N° administratif de séjour", apercu.patient.numero_sejour)
                 ligne(
                     "Date du transport",
                     commun.date_en_toutes_lettres(apercu.date_transport),
@@ -253,7 +253,7 @@ def page_saisie() -> None:
             champ_nom.value = ""
             champ_prenom.value = ""
             champ_ddn.value = ""
-            champ_iep.value = ""
+            champ_sejour.value = ""
             resultats.refresh()
             carte_patient.refresh()
             cartes_forfaits.refresh()
@@ -307,7 +307,7 @@ def page_saisie() -> None:
                 )
 
                 bascule = ui.toggle(
-                    {MODE_NOM: "Par nom et date de naissance", MODE_IEP: "Par IEP"},
+                    {MODE_NOM: "Par nom et date de naissance", MODE_SEJOUR: "Par n° de séjour"},
                     value=MODE_NOM,
                 ).props("no-caps dense unelevated")
 
@@ -336,8 +336,8 @@ def page_saisie() -> None:
 
                 with zone_iep:
                     with ui.row().classes("w-full gap-3 items-start no-wrap"):
-                        champ_iep = ui.input(
-                            "N° administratif de séjour (IEP)"
+                        champ_sejour = ui.input(
+                            "N° de séjour"
                         ).classes("w-[300px]").props("outlined dense")
                         ui.button(
                             "Vérifier", icon="search", on_click=lambda: _chercher_iep()
@@ -348,7 +348,7 @@ def page_saisie() -> None:
                 def _basculer() -> None:
                     etat["mode"] = bascule.value
                     zone_nom.set_visibility(bascule.value == MODE_NOM)
-                    zone_iep.set_visibility(bascule.value == MODE_IEP)
+                    zone_iep.set_visibility(bascule.value == MODE_SEJOUR)
                     etat["patient"] = None
                     # La liste provient de l'autre mode de recherche : la garder
                     # afficherait des résultats sans rapport avec le champ visible.
@@ -397,7 +397,7 @@ def page_saisie() -> None:
                                 if patient.date_naissance
                                 else "date de naissance inconnue"
                             )
-                            ui.label(f"{naissance} — IEP {patient.iep}").classes(
+                            ui.label(f"{naissance} — séjour n° {patient.numero_sejour}").classes(
                                 "text-xs text-slate-500"
                             )
                             if present:
@@ -420,7 +420,7 @@ def page_saisie() -> None:
                     # changer de dossier doit les effacer, sinon les kilomètres du
                     # précédent seraient enregistrés pour le nouveau.
                     precedent = etat["patient"]
-                    if precedent is None or precedent.iep != patient.iep:
+                    if precedent is None or precedent.numero_sejour != patient.numero_sejour:
                         etat["distance"] = ""
                         etat["aller_transporte"] = None
                         etat["retour_transporte"] = None
@@ -470,12 +470,12 @@ def page_saisie() -> None:
                     if not etat_export.disponible:
                         ui.notify(etat_export.erreur, type="negative", multi_line=True)
                         return
-                    patient = etat_export.base.par_iep(champ_iep.value or "")
+                    patient = etat_export.base.par_numero_sejour(champ_sejour.value or "")
                     if patient is None:
                         etat["patient"] = None
                         etat["resultats"] = []
                         ui.notify(
-                            f"Aucun séjour ne porte l'IEP « {champ_iep.value} » dans "
+                            f"Aucun séjour ne porte le n° « {champ_sejour.value} » dans "
                             "l'export.",
                             type="warning",
                             multi_line=True,
@@ -492,7 +492,7 @@ def page_saisie() -> None:
                 # la souris.
                 for champ in (champ_nom, champ_prenom, champ_ddn):
                     champ.on("keydown.enter", _rechercher)
-                champ_iep.on("keydown.enter", _chercher_iep)
+                champ_sejour.on("keydown.enter", _chercher_iep)
 
                 resultats()
 
@@ -511,7 +511,7 @@ def page_saisie() -> None:
                         # la présence, pas planter.
                         indisponible = etat_export.erreur
                     elif jour is not None:
-                        controle = etat_export.base.controler(patient.iep, jour)
+                        controle = etat_export.base.controler(patient.numero_sejour, jour)
                     present = controle is not None and controle.ok
                     cadre = (
                         "w-full items-start justify-between gap-3 no-wrap border "
@@ -538,7 +538,7 @@ def page_saisie() -> None:
                                 )
                                 ui.label(
                                     f"{naissance} — n° administratif de séjour : "
-                                    f"{patient.iep}"
+                                    f"{patient.numero_sejour}"
                                 ).classes("text-xs text-slate-600")
                                 if controle is not None:
                                     ui.label(controle.message).classes(

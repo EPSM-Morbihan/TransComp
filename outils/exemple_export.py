@@ -28,7 +28,13 @@ from pathlib import Path
 # régénérations donnent le même fichier, et que le dépôt ne bouge pas pour rien.
 REFERENCE = dt.date(2026, 12, 1)
 
-ENTETES = ["IEP (n°)", "Patient", "Date de naissance", "Fin de séjour", "Début de séjour"]
+ENTETES = [
+    "N° de séjour",
+    "Patient",
+    "Date de naissance",
+    "Début de séjour",
+    "Fin de séjour",
+]
 SEPARATEUR = ";"
 ENCODAGE = "cp1252"
 
@@ -94,37 +100,37 @@ def lignes(reference: dt.date | None = None) -> list[list[str]]:
 
     for rang, (identite, annee) in enumerate(IDENTITES):
         numero += 7
-        iep = str(numero)
+        numero_sejour = str(numero)
         naissance = _horodatage(dt.date(annee, 1 + rang % 12, 1 + rang % 28), 0)
 
         if rang % 3 == 0:
             # Séjour en cours : commencé il y a quelques jours à quelques mois,
             # sans date de fin. C'est le patient que l'on peut transporter.
             debut = reference - dt.timedelta(days=4 + rang * 9)
-            rangs.append([iep, identite, naissance, "", _horodatage(debut)])
+            rangs.append([numero_sejour, identite, naissance, _horodatage(debut), ""])
         elif rang % 3 == 1:
             # Séjour terminé, entièrement dans la fenêtre de conservation.
             debut = reference - dt.timedelta(days=210 + rang * 3)
             fin = reference - dt.timedelta(days=150 + rang * 3)
             rangs.append(
-                [iep, identite, naissance, _horodatage(fin, 16), _horodatage(debut)]
+                [numero_sejour, identite, naissance, _horodatage(debut), _horodatage(fin, 16)]
             )
         else:
             # Patient connu de l'établissement, mais sans séjour daté : il ne
             # peut pas être transporté tant que l'export ne le situe pas.
-            rangs.append([iep, identite, naissance, "", ""])
+            rangs.append([numero_sejour, identite, naissance, "", ""])
 
     # Un patient réhospitalisé : un séjour clos, puis un séjour en cours. Sert
     # à vérifier que c'est bien le séjour le plus récent qui est retenu.
     revenu = str(numero + 11)
     rangs.append([
         revenu, "QUEMENEUR Soazig", _horodatage(dt.date(1969, 3, 12), 0),
-        _horodatage(reference - dt.timedelta(days=90), 11),
         _horodatage(reference - dt.timedelta(days=140)),
+        _horodatage(reference - dt.timedelta(days=90), 11),
     ])
     rangs.append([
         revenu, "QUEMENEUR Soazig", _horodatage(dt.date(1969, 3, 12), 0),
-        "", _horodatage(reference - dt.timedelta(days=12)),
+        _horodatage(reference - dt.timedelta(days=12)), "",
     ])
 
     # Lignes que le programme doit écarter en les dénombrant, parce qu'un export

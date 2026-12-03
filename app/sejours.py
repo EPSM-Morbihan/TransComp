@@ -4,7 +4,7 @@ L'export est produit par le logiciel de gestion administrative des patients,
 deux fois par jour à douze heures d'intervalle. Il doit contenir les colonnes
 suivantes :
 
-    IEP (n°) | Patient | Date de naissance | Fin de séjour | Début de séjour
+    N° de séjour | Patient | Date de naissance | Début de séjour | Fin de séjour
 
 Le lecteur est volontairement tolérant sur la forme du fichier : un export
 produit par un autre outil, ou dont le format bouge entre deux versions, reste
@@ -12,7 +12,8 @@ exploitable sans modification du programme.
 
 * séparateur tabulation ou point-virgule (détecté automatiquement) ;
 * encodage UTF-8 (avec ou sans BOM) ou Windows-1252 ;
-* colonne d'identifiant intitulée « IEP » ou « IPP ».
+* colonne d'identifiant intitulée « N° de séjour » ; une colonne « IPP »
+  est reconnue, mais signalée comme une erreur d'export.
 
 La colonne « Patient » contient le nom et le prénom dans un seul champ, sous la
 forme « NOM Prénom » : le nom est en majuscules, le prénom ne porte une
@@ -58,12 +59,12 @@ def _entete(texte: str) -> str:
 
 
 def cle_identifiant(texte: str) -> str:
-    """Clé de recherche d'un IEP.
+    """Clé de recherche d'un numéro de séjour.
 
-    Volontairement peu agressive : l'IEP doit être transmis à l'ATIH exactement
-    tel qu'il figure dans le RPS. On se contente donc de supprimer les espaces
-    de bordure et de passer en majuscules, sans toucher aux zéros de tête ni
-    aux tirets (ex. « HPA-230914001 »).
+    Volontairement peu agressive : le numéro doit être transmis à l'ATIH
+    exactement tel qu'il figure dans le RPS. On se contente donc de supprimer
+    les espaces de bordure et de passer en majuscules, sans toucher aux zéros
+    de tête ni aux tirets (ex. « HPA-230914001 »).
     """
     return (texte or "").strip().upper()
 
@@ -111,7 +112,7 @@ def _lire_date(valeur: str) -> dt.datetime | None:
 
 @dataclass(frozen=True)
 class Sejour:
-    iep: str
+    numero_sejour: str
     patient: str
     nom: str
     prenom: str
@@ -146,8 +147,8 @@ class Sejour:
 
 @dataclass(frozen=True)
 class Patient:
-    """Une identité (un IEP) et l'ensemble de ses séjours."""
-    iep: str
+    """Une identité (un numéro de séjour) et l'ensemble de ses séjours."""
+    numero_sejour: str
     nom: str
     prenom: str
     date_naissance: dt.date | None
@@ -159,7 +160,7 @@ class Patient:
 
     def libelle(self) -> str:
         ddn = f"{self.date_naissance:%d/%m/%Y}" if self.date_naissance else "date de naissance inconnue"
-        return f"{self.nom_complet} — né-e le {ddn} — IEP {self.iep}"
+        return f"{self.nom_complet} — né-e le {ddn} — séjour n° {self.numero_sejour}"
 
     def sejour_couvrant(self, jour: dt.date) -> Sejour | None:
         candidats = [s for s in self.sejours if s.couvre(jour)]
@@ -229,8 +230,8 @@ class BaseSejours:
 
     # -- recherche ---------------------------------------------------------
 
-    def par_iep(self, iep: str) -> Patient | None:
-        return self.patients.get(cle_identifiant(iep))
+    def par_numero_sejour(self, numero_sejour: str) -> Patient | None:
+        return self.patients.get(cle_identifiant(numero_sejour))
 
     def rechercher(
         self,
@@ -250,18 +251,18 @@ class BaseSejours:
             presents = identite.split()
             if all(any(p.startswith(mot) for p in presents) for mot in mots):
                 resultats.append(patient)
-        resultats.sort(key=lambda p: (p.nom, p.prenom, p.iep))
+        resultats.sort(key=lambda p: (p.nom, p.prenom, p.numero_sejour))
         return resultats
 
     # -- contrôle de présence ---------------------------------------------
 
-    def controler(self, iep: str, jour: dt.date) -> Controle:
-        """Vérifie qu'un séjour est en cours pour cet IEP à la date du transport."""
-        patient = self.par_iep(iep)
+    def controler(self, numero_sejour: str, jour: dt.date) -> Controle:
+        """Vérifie qu'un séjour est en cours sous ce numéro, à la date du transport."""
+        patient = self.par_numero_sejour(numero_sejour)
         if patient is None:
             return Controle(
                 PATIENT_INCONNU,
-                f"Aucun patient ne correspond à l'IEP {iep} dans l'export des séjours.",
+                f"Aucun séjour ne porte le n° {numero_sejour} dans l'export des séjours.",
             )
         sejour = patient.sejour_couvrant(jour)
         if sejour is None:
@@ -320,9 +321,12 @@ def _reperer_colonnes(entetes: list[str]) -> tuple[dict[str, int], str]:
     nom_identifiant = ""
 
     for position, entete in enumerate(normalises):
-        if "IEP" in entete and "identifiant" not in index:
+        # « N° de séjour », et surtout pas « Début de séjour » ni « Fin de
+        # séjour », qui contiennent le même mot.
+        if "SEJOUR" in entete and "DEBUT" not in entete and "FIN" not in entete:
             index["identifiant"] = position
-            nom_identifiant = "IEP"
+            nom_identifiant = "N° de séjour"
+            break
     if "identifiant" not in index:
         for position, entete in enumerate(normalises):
             if "IPP" in entete:
@@ -343,11 +347,11 @@ def _reperer_colonnes(entetes: list[str]) -> tuple[dict[str, int], str]:
     manquantes = [
         libelle
         for cle, libelle in (
-            ("identifiant", "IEP (n°)"),
+            ("identifiant", "N° de séjour"),
             ("patient", "Patient"),
             ("naissance", "Date de naissance"),
-            ("fin", "Fin de séjour"),
             ("debut", "Début de séjour"),
+            ("fin", "Fin de séjour"),
         )
         if cle not in index
     ]
@@ -380,7 +384,7 @@ def charger(chemin: str | Path) -> BaseSejours:
     entetes = next(lecteur)
     index, nom_identifiant = _reperer_colonnes(entetes)
 
-    sejours_par_iep: dict[str, list[Sejour]] = {}
+    sejours_par_numero: dict[str, list[Sejour]] = {}
     identites: dict[str, tuple[str, str, dt.date | None]] = {}
     ignorees: list[str] = []
     lues = 0
@@ -406,9 +410,9 @@ def charger(chemin: str | Path) -> BaseSejours:
         debut = _lire_date(champs[index["debut"]])
         fin = _lire_date(champs[index["fin"]])
 
-        sejours_par_iep.setdefault(cle, []).append(
+        sejours_par_numero.setdefault(cle, []).append(
             Sejour(
-                iep=brut,
+                numero_sejour=brut,
                 patient=patient,
                 nom=nom,
                 prenom=prenom,
@@ -423,7 +427,7 @@ def charger(chemin: str | Path) -> BaseSejours:
             cle, (brut, nom, prenom, naissance.date() if naissance else None)
         )
 
-    if not sejours_par_iep:
+    if not sejours_par_numero:
         raise ErreurExport(
             "L'export ne contient aucune ligne exploitable "
             f"({lues} ligne(s) lue(s), toutes écartées)."
@@ -431,13 +435,13 @@ def charger(chemin: str | Path) -> BaseSejours:
 
     patients = {
         cle: Patient(
-            iep=identites[cle][0],
+            numero_sejour=identites[cle][0],
             nom=identites[cle][1],
             prenom=identites[cle][2],
             date_naissance=identites[cle][3],
             sejours=tuple(sorted(sejours, key=lambda s: s.debut or dt.datetime.min)),
         )
-        for cle, sejours in sejours_par_iep.items()
+        for cle, sejours in sejours_par_numero.items()
     }
 
     return BaseSejours(

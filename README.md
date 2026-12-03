@@ -151,7 +151,7 @@ encodés en ASCII.
 |---|---|---|
 | N° FINESS d'inscription ePMSI | 9 | 1 – 9 |
 | Type de prestation (`17`) | 2 | 10 – 11 |
-| N° administratif de séjour (IEP) | 20 | 12 – 31 |
+| N° administratif de séjour | 20 | 12 – 31 |
 | filler | 9 | 32 – 40 |
 | Date de transport aller (`JJMMAAAA`) | 8 | 41 – 48 |
 | Code forfait (`ST1`/`ST2`/`ST3`) | 3 | 49 – 51 |
@@ -190,7 +190,7 @@ dans ce dépôt, et `.gitignore` est écrit pour que cela reste vrai.
 Fichier attendu, régénéré deux fois par jour à douze heures d'intervalle :
 
 ```
-IEP (n°)	Patient	Date de naissance	Fin de séjour	Début de séjour
+N° de séjour	Patient	Date de naissance	Début de séjour	Fin de séjour
 ```
 
 * **Séparateur** : tabulation ou point-virgule, détecté automatiquement.
@@ -207,7 +207,7 @@ Au lancement et avant chaque contrôle de présence, le programme relit le fichi
 s'il a été remplacé. Un bandeau signale son horodatage, et passe en orange
 au-delà de 14 h sans renouvellement.
 
-> **Attention.** Si l'export fournit une colonne `IPP` au lieu de `IEP`, le
+> **Attention.** Si l'export fournit une colonne `IPP` au lieu de `N° de séjour`, le
 > programme fonctionne mais l'avertit en rouge dans l'onglet Administration :
 > le fichier ATIH exige le numéro administratif **de séjour**, faute de quoi le
 > rattachement au RPS échouera.

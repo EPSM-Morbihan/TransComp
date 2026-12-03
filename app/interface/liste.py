@@ -14,7 +14,7 @@ from . import commun
 COLONNES = [
     {"name": "date", "label": "Date", "field": "tri", "align": "left", "sortable": True},
     {"name": "patient", "label": "Patient", "field": "patient", "align": "left", "sortable": True},
-    {"name": "iep", "label": "IEP", "field": "iep", "align": "left", "sortable": True},
+    {"name": "numero_sejour", "label": "N° de séjour", "field": "numero_sejour", "align": "left", "sortable": True},
     {"name": "forfait", "label": "Forfait", "field": "forfait", "align": "left", "sortable": True},
     {"name": "trajets", "label": "Trajets", "field": "trajets", "align": "left"},
     {"name": "km", "label": "Km retenus", "field": "km_tri", "align": "right", "sortable": True},
@@ -56,7 +56,7 @@ def page_transports() -> None:
                     PERIODES, value=etat["periode"], label="Période"
                 ).classes("w-[280px]").props("outlined dense")
                 recherche = ui.input(
-                    "Rechercher", placeholder="nom, prénom ou IEP"
+                    "Rechercher", placeholder="nom, prénom ou n° de séjour"
                 ).classes("w-[280px]").props("outlined dense clearable")
                 ui.space()
                 ui.button(
@@ -105,7 +105,7 @@ def page_transports() -> None:
                         "date": f"{dt.date.fromisoformat(r['date_transport']):%d/%m/%Y}",
                         "tri": r["date_transport"],
                         "patient": f"{r['nom']} {r['prenom']}".strip(),
-                        "iep": r["iep"],
+                        "numero_sejour": r["numero_sejour"],
                         "forfait": r["code_forfait"],
                         "trajets": services.LIBELLES_TRAJETS.get(
                             r["trajets"], r["trajets"]

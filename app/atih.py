@@ -181,7 +181,7 @@ def normaliser_finess(finess: str) -> str:
 
 
 def normaliser_num_sejour(numero: str) -> str:
-    """Contrôle et met en forme le n° administratif de séjour (IEP)."""
+    """Contrôle et met en forme le n° administratif de séjour."""
     brut = sans_accent_majuscules(numero)
     brut = re.sub(r"\s+", " ", brut).strip()
     if not brut:

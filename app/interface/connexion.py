@@ -81,22 +81,12 @@ def _choix_emplacement(probleme: str) -> None:
         # l'encart ci-dessus déconseille. Le champ n'est prérempli que pour
         # réparer un dossier devenu injoignable : ce qu'on veut voir alors,
         # c'est justement le chemin qui ne répond plus.
-        with ui.row().classes("w-full items-center gap-2 no-wrap"):
-            champ = ui.input(
-                "Chemin du dossier",
-                value=str(deja_choisi) if deja_choisi is not None else "",
-                placeholder=r"\\serveur\partage\TransComp",
-            )
-            champ.classes("grow").props("outlined dense autofocus")
-
-            async def parcourir() -> None:
-                choix = await commun.choisir_dossier(champ.value)
-                if choix:
-                    champ.value = choix
-
-            ui.button("Parcourir", icon="folder_open", on_click=parcourir).props(
-                "outline no-caps"
-            )
+        champ = ui.input(
+            "Chemin du dossier",
+            value=str(deja_choisi) if deja_choisi is not None else "",
+            placeholder=r"\\serveur\partage\TransComp",
+        )
+        champ.classes("w-full").props("outlined dense autofocus")
         ui.label(
             "Chemin complet, depuis le nom du serveur ou la lettre de lecteur. "
             "Le dossier est créé s'il n'existe pas encore, mais son dossier "
