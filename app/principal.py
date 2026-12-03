@@ -1,6 +1,7 @@
 """Lancement du programme : ouvre l'interface dans le navigateur par défaut."""
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import os
 import socket
@@ -13,6 +14,11 @@ from nicegui.storage import Storage
 from . import config, interface, securite, services  # noqa: F401
 
 PORT_PREFERE = 8137
+
+# Temps laissé au navigateur pour se reconnecter avant que l'on conclue que
+# le dernier onglet est bien parti. Un changement de page passe très en
+# dessous ; une fermeture d'onglet ne revient jamais.
+DELAI_ABANDON = 5.0
 
 
 def _flux_de_secours() -> None:
@@ -68,6 +74,27 @@ def lancer(ouvrir_navigateur: bool = True, port: int | None = None) -> None:
     # page de connexion affichera l'écran qui demande où ranger les données.
     # C'est ce qui évite qu'un partage déconnecté rende le programme muet.
     probleme = services.demarrer()
+
+    @app.on_disconnect
+    async def _fermer_si_plus_personne() -> None:
+        """Arrête le programme quand le dernier onglet s'en va.
+
+        Le navigateur est la seule fenêtre de ce programme : quand il n'en
+        reste aucune, il n'y a plus personne à servir. Sans cela, fermer
+        l'onglet laissait derrière soi un processus invisible, que l'on ne
+        pouvait plus arrêter que par le gestionnaire des tâches — et qui
+        gardait le port occupé.
+
+        Recharger une page ou passer d'un écran à l'autre est aussi une
+        déconnexion : on attend que le navigateur ait eu le temps de se
+        reconnecter avant d'en tirer une conclusion.
+        """
+        from .interface import commun
+
+        await asyncio.sleep(DELAI_ABANDON)
+        if any(client.has_socket_connection for client in app.clients()):
+            return
+        commun.arreter_serveur()
 
     @app.on_startup
     def _journaliser_demarrage() -> None:

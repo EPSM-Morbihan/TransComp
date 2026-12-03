@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
+import string
+import threading
+from pathlib import Path
 
 from nicegui import app, ui
 
@@ -341,3 +345,160 @@ def pied_de_page() -> None:
             f"{config.APP_NOM} — {config.APP_DESCRIPTION} — "
             f"version {config.APP_VERSION}"
         ).classes("text-xs text-slate-400 text-center")
+
+
+# --------------------------------------------------------------------------
+# Arrêt du serveur
+# --------------------------------------------------------------------------
+
+def arreter_serveur() -> None:
+    """Arrête le serveur et s'assure que le processus meurt vraiment.
+
+    app.shutdown() demande à uvicorn une fermeture propre, qui attend la fin
+    des connexions en cours. Sous Windows, un onglet fantôme peut faire durer
+    cette attente indéfiniment (NiceGUI #5443) ; sans console pour reprendre
+    la main, l'utilisateur se retrouverait avec un processus increvable. On
+    arme donc une sortie de secours. Si l'arrêt propre aboutit avant, le
+    processus est déjà parti et la minuterie disparaît avec lui.
+    """
+    app.shutdown()
+    secours = threading.Timer(3.0, lambda: os._exit(0))
+    secours.daemon = True
+    secours.start()
+
+
+# --------------------------------------------------------------------------
+# Choix d'un dossier
+# --------------------------------------------------------------------------
+
+# Ce que l'explorateur Windows masque lui aussi : $RECYCLE.BIN, System Volume
+# Information, et le reste de la plomberie.
+_ATTRIBUTS_DISCRETS = 0x2 | 0x4  # FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM
+
+
+def _lecteurs() -> list[Path]:
+    """Les lecteurs montés sur la machine, de A à Z."""
+    trouves: list[Path] = []
+    for lettre in string.ascii_uppercase:
+        racine = Path(f"{lettre}:/")
+        try:
+            if racine.exists():
+                trouves.append(racine)
+        except OSError:
+            continue
+    return trouves
+
+
+def _discret(entree: Path) -> bool:
+    try:
+        return bool(entree.stat().st_file_attributes & _ATTRIBUTS_DISCRETS)
+    except (OSError, AttributeError):
+        return entree.name.startswith(".")
+
+
+def _sous_dossiers(dossier: Path) -> list[Path]:
+    """Les sous-dossiers visibles, dans l'ordre alphabétique."""
+    retenus: list[Path] = []
+    for entree in dossier.iterdir():
+        try:
+            if not entree.is_dir() or _discret(entree):
+                continue
+        except OSError:
+            continue  # lien cassé, dossier verrouillé : on passe sans bruit
+        retenus.append(entree)
+    retenus.sort(key=lambda chemin: chemin.name.lower())
+    return retenus
+
+
+async def choisir_dossier(depart: str = "") -> str | None:
+    """Fait désigner un dossier en naviguant, plutôt qu'en tapant un chemin.
+
+    Le serveur tourne sur la machine de celui qui l'utilise : lui lister ses
+    dossiers depuis Python revient à lui montrer son propre poste. Personne ne
+    connaît par cœur le chemin d'un partage réseau, et le taper sans faute est
+    encore une autre affaire.
+
+    Renvoie le chemin retenu, ou None si l'on a renoncé.
+    """
+    courant: Path | None = None
+    debut = depart.strip().strip('"')
+    if debut:
+        # On ouvre sur le dossier indiqué, ou sur le premier de ses parents qui
+        # existe encore : un chemin périmé ne doit pas mener à une liste vide.
+        chemin = Path(debut)
+        for candidat in (chemin, *chemin.parents):
+            try:
+                if candidat.is_dir():
+                    courant = candidat
+                    break
+            except OSError:
+                break
+
+    with ui.dialog() as fenetre, ui.card().classes("w-[560px] max-w-full p-6 gap-3"):
+        with ui.row().classes("items-center gap-2 no-wrap"):
+            ui.icon("folder_open").classes("text-xl").style("color:#1f6f8b")
+            ui.label("Choisir le dossier").classes(
+                "text-base font-medium text-slate-800"
+            )
+        champ = ui.input("Chemin du dossier").props("outlined dense").classes("w-full")
+        liste = ui.column().classes(
+            "w-full gap-0 h-72 overflow-auto border border-slate-200 rounded"
+        )
+        ui.label(
+            "Cliquez pour entrer dans un dossier. Le chemin ci-dessus reste "
+            "modifiable : le dernier dossier sera créé s'il n'existe pas encore."
+        ).classes("text-xs text-slate-500 leading-snug")
+        with ui.row().classes("w-full justify-end gap-2 pt-1"):
+            ui.button("Annuler", on_click=lambda: fenetre.submit(None)).props(
+                "flat no-caps"
+            )
+            ui.button(
+                "Utiliser ce dossier",
+                icon="check",
+                on_click=lambda: fenetre.submit(champ.value),
+            ).props("no-caps unelevated")
+
+    def rang(cible: Path | None, libelle: str, icone: str) -> None:
+        # Le lambda ne prend aucun paramètre : NiceGUI ne lui passe alors pas
+        # l'événement, et « cible » est bien celui de cet appel-ci.
+        with ui.row().classes(
+            "w-full items-center gap-2 px-3 py-1.5 no-wrap cursor-pointer "
+            "hover:bg-slate-100"
+        ).on("click", lambda: aller(cible)):
+            ui.icon(icone).classes("text-slate-400")
+            ui.label(libelle).classes("text-sm text-slate-800 break-all")
+
+    def aller(cible: Path | None) -> None:
+        champ.value = str(cible) if cible is not None else ""
+        liste.clear()
+        with liste:
+            if cible is None:
+                for lecteur in _lecteurs():
+                    rang(lecteur, str(lecteur), "storage")
+                return
+            parent = cible.parent if cible.parent != cible else None
+            rang(
+                parent,
+                "Dossier parent" if parent is not None else "Ce poste",
+                "arrow_upward",
+            )
+            try:
+                enfants = _sous_dossiers(cible)
+            except OSError as exc:
+                ui.label(f"Dossier illisible : {exc}").classes(
+                    "text-sm text-red-700 px-3 py-2"
+                )
+                return
+            if not enfants:
+                ui.label("Aucun sous-dossier.").classes(
+                    "text-sm text-slate-500 px-3 py-2"
+                )
+            for enfant in enfants:
+                rang(enfant, enfant.name, "folder")
+
+    aller(courant)
+    # Le dialogue est rangé par NiceGUI dans la mise en page du client, qui
+    # disparaît avec elle. Le supprimer à la main échoue dès que le navigateur
+    # s'est rechargé entre-temps : l'élément n'est alors plus là où on le
+    # cherche.
+    return await fenetre

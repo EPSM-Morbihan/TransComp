@@ -1,10 +1,7 @@
 """Première configuration, connexion et changement de mot de passe."""
 from __future__ import annotations
 
-import os
-import threading
-
-from nicegui import app, ui
+from nicegui import ui
 
 from .. import bdd, config, securite, services
 from . import commun
@@ -78,16 +75,32 @@ def _choix_emplacement(probleme: str) -> None:
             "folder_open",
         )
 
-        propose = (
-            str(deja_choisi)
-            if deja_choisi is not None
-            else str(config.dossier_poste() / "donnees")
-        )
-        champ = ui.input("Chemin du dossier", value=propose)
-        champ.classes("w-full").props("outlined dense autofocus")
+        # Champ vide au premier lancement, délibérément. Un chemin déjà
+        # inscrit est un chemin qu'on valide sans le lire, et le seul que le
+        # programme sache deviner est un dossier du poste — précisément ce que
+        # l'encart ci-dessus déconseille. Le champ n'est prérempli que pour
+        # réparer un dossier devenu injoignable : ce qu'on veut voir alors,
+        # c'est justement le chemin qui ne répond plus.
+        with ui.row().classes("w-full items-center gap-2 no-wrap"):
+            champ = ui.input(
+                "Chemin du dossier",
+                value=str(deja_choisi) if deja_choisi is not None else "",
+                placeholder=r"\\serveur\partage\TransComp",
+            )
+            champ.classes("grow").props("outlined dense autofocus")
+
+            async def parcourir() -> None:
+                choix = await commun.choisir_dossier(champ.value)
+                if choix:
+                    champ.value = choix
+
+            ui.button("Parcourir", icon="folder_open", on_click=parcourir).props(
+                "outline no-caps"
+            )
         ui.label(
-            "Chemin complet. Le dossier est créé s'il n'existe pas encore, "
-            "mais son dossier parent doit exister."
+            "Chemin complet, depuis le nom du serveur ou la lettre de lecteur. "
+            "Le dossier est créé s'il n'existe pas encore, mais son dossier "
+            "parent doit exister."
         ).classes("text-xs text-slate-500 leading-snug")
 
         def valider() -> None:
@@ -341,20 +354,4 @@ def page_arret() -> None:
         )
     # La page doit être arrivée au navigateur avant que l'on coupe le serveur :
     # la minuterie ne démarre qu'une fois le client connecté.
-    ui.timer(1.0, _arreter_serveur, once=True)
-
-
-def _arreter_serveur() -> None:
-    """Arrête le serveur et s'assure que le processus meurt vraiment.
-
-    app.shutdown() demande à uvicorn une fermeture propre, qui attend la fin
-    des connexions en cours. Sous Windows, un onglet fantôme peut faire durer
-    cette attente indéfiniment (NiceGUI #5443) ; sans console pour reprendre
-    la main, l'utilisateur se retrouverait avec un processus increvable. On
-    arme donc une sortie de secours. Si l'arrêt propre aboutit avant, le
-    processus est déjà parti et la minuterie disparaît avec lui.
-    """
-    app.shutdown()
-    secours = threading.Timer(3.0, lambda: os._exit(0))
-    secours.daemon = True
-    secours.start()
+    ui.timer(1.0, commun.arreter_serveur, once=True)

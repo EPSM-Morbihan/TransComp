@@ -228,8 +228,18 @@ def _emplacement(compte: services.Compte) -> None:
             "l'historique entier.",
             "folder_open",
         )
-        champ = ui.input("Chemin du dossier", value=str(dossier))
-        champ.classes("w-full").props("outlined dense")
+        with ui.row().classes("w-full items-center gap-2 no-wrap"):
+            champ = ui.input("Chemin du dossier", value=str(dossier))
+            champ.classes("grow").props("outlined dense")
+
+            async def parcourir() -> None:
+                choix = await commun.choisir_dossier(champ.value)
+                if choix:
+                    champ.value = choix
+
+            ui.button("Parcourir", icon="folder_open", on_click=parcourir).props(
+                "outline no-caps"
+            )
 
         with ui.grid(columns=3).classes("w-full gap-x-8 gap-y-2"):
             contenu = [
