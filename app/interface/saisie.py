@@ -283,8 +283,9 @@ def page_saisie() -> None:
                     else:
                         echo_date.set_text(commun.date_en_toutes_lettres(jour))
                         echo_date.classes(replace="text-sm text-slate-600 pt-3")
-                    # La liste de résultats affiche la présence à la date saisie :
-                    # elle doit être recalculée quand cette date change.
+                    # La recherche ne ramène que les séjours en cours à la date
+                    # du transport : changer cette date périme ses résultats.
+                    etat["resultats"] = []
                     resultats.refresh()
                     carte_patient.refresh()
                     recapitulatif.refresh()
@@ -302,8 +303,9 @@ def page_saisie() -> None:
                 commun.encart(
                     "Le programme vérifie l'identité dans l'export des séjours. "
                     "**Un transport ne peut être enregistré que si le patient était "
-                    "hospitalisé le jour indiqué.** Accents et majuscules n'ont pas "
-                    "d'importance : la recherche les ignore.",
+                    "hospitalisé le jour indiqué.** La recherche ne propose donc que "
+                    "les séjours en cours à cette date. Accents et majuscules n'ont "
+                    "pas d'importance : la recherche les ignore.",
                 )
 
                 bascule = ui.toggle(
@@ -312,7 +314,7 @@ def page_saisie() -> None:
                 ).props("no-caps dense unelevated")
 
                 zone_nom = ui.column().classes("w-full gap-2")
-                zone_iep = ui.column().classes("w-full gap-2")
+                zone_sejour = ui.column().classes("w-full gap-2")
 
                 with zone_nom:
                     with ui.row().classes("w-full gap-3 items-start no-wrap"):
@@ -334,21 +336,21 @@ def page_saisie() -> None:
                             "homonymes."
                         ).classes("text-xs text-slate-500 self-center")
 
-                with zone_iep:
+                with zone_sejour:
                     with ui.row().classes("w-full gap-3 items-start no-wrap"):
                         champ_sejour = ui.input(
                             "N° de séjour"
                         ).classes("w-[300px]").props("outlined dense")
                         ui.button(
-                            "Vérifier", icon="search", on_click=lambda: _chercher_iep()
+                            "Vérifier", icon="search", on_click=lambda: _chercher_sejour()
                         ).props("no-caps unelevated dense").classes("mt-1")
 
-                zone_iep.set_visibility(False)
+                zone_sejour.set_visibility(False)
 
                 def _basculer() -> None:
                     etat["mode"] = bascule.value
                     zone_nom.set_visibility(bascule.value == MODE_NOM)
-                    zone_iep.set_visibility(bascule.value == MODE_SEJOUR)
+                    zone_sejour.set_visibility(bascule.value == MODE_SEJOUR)
                     etat["patient"] = None
                     # La liste provient de l'autre mode de recherche : la garder
                     # afficherait des résultats sans rapport avec le champ visible.
@@ -367,7 +369,7 @@ def page_saisie() -> None:
                     if not liste or etat["patient"] is not None:
                         return
                     ui.label(
-                        f"{len(liste)} patient(s) trouvé(s) — sélectionnez le bon "
+                        f"{len(liste)} séjour(s) en cours — sélectionnez le bon "
                         "dossier :"
                     ).classes("text-sm text-slate-600")
                     with ui.column().classes("w-full gap-1 max-h-[260px] overflow-auto"):
@@ -379,14 +381,13 @@ def page_saisie() -> None:
                         ).classes("text-xs text-slate-500")
 
                 def _carte_resultat(patient: sejours.Patient) -> None:
+                    # Tout ce qui est listé est un séjour en cours à la date du
+                    # transport : la recherche ne ramène plus que ceux-là.
                     jour = commun.lire_date(champ_date.value)
                     sejour = patient.sejour_couvrant(jour) if jour else None
-                    present = sejour is not None
                     with ui.row().classes(
                         "w-full items-center justify-between gap-2 no-wrap "
-                        "border rounded px-3 py-2 "
-                        + ("border-emerald-200 bg-emerald-50"
-                           if present else "border-slate-200 bg-slate-50")
+                        "border border-emerald-200 bg-emerald-50 rounded px-3 py-2"
                     ):
                         with ui.column().classes("gap-0"):
                             ui.label(patient.nom_complet).classes(
@@ -400,20 +401,14 @@ def page_saisie() -> None:
                             ui.label(f"{naissance} — séjour n° {patient.numero_sejour}").classes(
                                 "text-xs text-slate-500"
                             )
-                            if present:
+                            if sejour is not None:
                                 ui.label(
                                     f"hospitalisé-e — {sejour.libelle_periode()}"
                                 ).classes("text-xs text-emerald-700")
-                            else:
-                                ui.label("pas de séjour en cours à cette date").classes(
-                                    "text-xs text-slate-500"
-                                )
-                        bouton = ui.button(
+                        ui.button(
                             "Choisir",
                             on_click=lambda p=patient: _choisir(p),
                         ).props("dense no-caps unelevated")
-                        if not present:
-                            bouton.props("outline color=grey-7")
 
                 def _choisir(patient: sejours.Patient) -> None:
                     # La distance et les réponses ST3 sont propres à un patient :
@@ -441,6 +436,15 @@ def page_saisie() -> None:
                     nom = (champ_nom.value or "").strip()
                     prenom = (champ_prenom.value or "").strip()
                     ddn = commun.lire_date(champ_ddn.value)
+                    jour = commun.lire_date(champ_date.value)
+                    if jour is None:
+                        ui.notify(
+                            "Indiquez d'abord la date du transport : la recherche "
+                            "ne ramène que les séjours en cours à cette date.",
+                            type="warning",
+                            multi_line=True,
+                        )
+                        return
                     if not nom and not prenom and ddn is None:
                         ui.notify(
                             "Indiquez au moins un nom, un prénom ou une date de "
@@ -449,12 +453,12 @@ def page_saisie() -> None:
                         )
                         return
                     etat["patient"] = None
-                    trouves = etat_export.base.rechercher(nom, prenom, ddn)
+                    trouves = etat_export.base.rechercher(jour, nom, prenom, ddn)
                     etat["resultats"] = trouves
                     if not trouves:
                         ui.notify(
-                            "Aucun patient ne correspond à cette identité dans "
-                            "l'export des séjours.",
+                            f"Pas de séjour en cours le {jour:%d/%m/%Y} pour cette "
+                            "identité.",
                             type="warning",
                             multi_line=True,
                         )
@@ -465,7 +469,7 @@ def page_saisie() -> None:
                     carte_patient.refresh()
                     recapitulatif.refresh()
 
-                def _chercher_iep() -> None:
+                def _chercher_sejour() -> None:
                     etat_export = services.charger_export()
                     if not etat_export.disponible:
                         ui.notify(etat_export.erreur, type="negative", multi_line=True)
@@ -492,7 +496,7 @@ def page_saisie() -> None:
                 # la souris.
                 for champ in (champ_nom, champ_prenom, champ_ddn):
                     champ.on("keydown.enter", _rechercher)
-                champ_sejour.on("keydown.enter", _chercher_iep)
+                champ_sejour.on("keydown.enter", _chercher_sejour)
 
                 resultats()
 

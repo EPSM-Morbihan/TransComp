@@ -209,6 +209,41 @@ except services.ErreurSaisie:
 verifier("aucune ligne creee pour un transport non facturable",
          bdd.compter_transports() == avant_aucun)
 
+print("\n=== 4 ter. Recherche limitee aux sejours en cours ===")
+# La recherche par identite ne propose que les sejours en cours a la date du
+# transport. Un dossier clos ne peut recevoir aucun transport : l'y faire
+# figurer n'allongerait la liste que pour rien.
+base_r = services.charger_export().base
+jour_r = dt.date.today()
+
+present_r = next(
+    (p for p in base_r.patients.values() if p.sejour_couvrant(jour_r) is not None),
+    None,
+)
+clos_r = next(
+    (
+        (p, s)
+        for p in base_r.patients.values()
+        if p.sejour_couvrant(jour_r) is None
+        for s in p.sejours
+        if s.debut is not None and s.fin is not None
+    ),
+    None,
+)
+verifier("jeu d'essai : un sejour en cours et un sejour clos",
+         present_r is not None and clos_r is not None)
+
+p_clos, s_clos = clos_r
+verifier(f"« {p_clos.nom} » : sejour clos -> rien aujourd'hui",
+         base_r.rechercher(jour_r, p_clos.nom, p_clos.prenom) == [])
+dans_le_sejour = s_clos.debut.date() + dt.timedelta(days=1)
+verifier(f"« {p_clos.nom} » : retrouve le {dans_le_sejour:%d/%m/%Y}",
+         p_clos in base_r.rechercher(dans_le_sejour, p_clos.nom, p_clos.prenom))
+verifier(f"« {present_r.nom} » : sejour en cours -> propose aujourd'hui",
+         present_r in base_r.rechercher(jour_r, present_r.nom, present_r.prenom))
+verifier("recherche sans identite -> aucun resultat",
+         base_r.rechercher(jour_r) == [])
+
 print("\n=== 5. Generation du fichier ATIH ===")
 # La date de génération doit tomber après le mois des transports saisis,
 # sinon la fenêtre d'export les laisse dehors. Le 15 du mois suivant convient

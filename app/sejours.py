@@ -235,11 +235,22 @@ class BaseSejours:
 
     def rechercher(
         self,
+        jour: dt.date,
         nom: str = "",
         prenom: str = "",
         date_naissance: dt.date | None = None,
     ) -> list[Patient]:
-        """Recherche par identité. Tous les mots saisis doivent être retrouvés."""
+        """Les séjours en cours le jour indiqué, pour l'identité cherchée.
+
+        Un patient hospitalisé plusieurs fois porte autant de numéros de séjour
+        que de venues. Les ramener tous donnerait une longue liste de dossiers
+        clos, dont aucun ne peut recevoir un transport : il n'y a rien à y
+        choisir. Seuls les séjours en cours à la date du transport sont donc
+        renvoyés, et une liste vide se lit « pas de séjour en cours à cette
+        date ».
+
+        Tous les mots saisis doivent être retrouvés dans l'identité.
+        """
         mots = [m for m in (normaliser(nom) + " " + normaliser(prenom)).split() if m]
         if not mots and date_naissance is None:
             return []
@@ -249,8 +260,11 @@ class BaseSejours:
                 continue
             identite = normaliser(f"{patient.nom} {patient.prenom}")
             presents = identite.split()
-            if all(any(p.startswith(mot) for p in presents) for mot in mots):
-                resultats.append(patient)
+            if not all(any(p.startswith(mot) for p in presents) for mot in mots):
+                continue
+            if patient.sejour_couvrant(jour) is None:
+                continue
+            resultats.append(patient)
         resultats.sort(key=lambda p: (p.nom, p.prenom, p.numero_sejour))
         return resultats
 

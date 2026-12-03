@@ -297,12 +297,12 @@ def lister_transports(
             return texte
 
         motif_nom = f"%{echapper(sans_accent_majuscules(recherche))}%"
-        motif_iep = f"%{echapper(recherche.strip().upper())}%"
+        motif_numero = f"%{echapper(recherche.strip().upper())}%"
         clauses.append(
             "(numero_sejour LIKE ? ESCAPE '!' OR nom LIKE ? ESCAPE '!' "
             "OR prenom LIKE ? ESCAPE '!')"
         )
-        parametres.extend([motif_iep, motif_nom, motif_nom])
+        parametres.extend([motif_numero, motif_nom, motif_nom])
     requete = "SELECT * FROM transports"
     if clauses:
         requete += " WHERE " + " AND ".join(clauses)
