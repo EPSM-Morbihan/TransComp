@@ -14,8 +14,8 @@ Un établissement par instance du programme, un poste à la fois.
 SSR : seules les classes de distance diffèrent. Le programme est publié sous
 licence MIT dans l'espoir qu'il serve ailleurs.
 
-**Version 2026-1.** Le numéro suit la campagne ATIH, pas le code : `2026-1` est
-la première livraison pour la campagne 2026.
+**Version 2026-2.** Le numéro suit la campagne ATIH, pas le code : `2026-2` est
+la deuxième livraison pour la campagne 2026.
 
 ---
 
@@ -332,11 +332,12 @@ testables et réutilisables sans interface.
 .venv\Scripts\python.exe tests\test_services.py
 ```
 
-89 contrôles sur une base temporaire : politique de mot de passe,
+94 contrôles sur une base temporaire : politique de mot de passe,
 authentification, paramétrage, refus de saisie, modèle des trajets ST1/ST2/ST3,
 calcul des classes, génération du fichier (y compris le refus d'écraser un
-fichier déjà transmis), purge, découverte de l'export et choix du dossier de
-travail. Le script sort en code 1 si un contrôle échoue.
+fichier déjà transmis), purge, recherche limitée aux séjours en cours,
+découverte de l'export et choix du dossier de travail. Le script sort en
+code 1 si un contrôle échoue.
 
 Les tests n'écrivent ni dans le dépôt, ni dans `%LOCALAPPDATA%` : ils se
 donnent un dossier temporaire par les variables `TRANSCOMP_POSTE` et

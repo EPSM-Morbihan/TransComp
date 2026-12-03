@@ -21,9 +21,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag à publier, par exemple v2026-1"
+        description: "Tag à publier, par exemple v2026-2"
         required: true
-        default: "v2026-1"
+        default: "v2026-2"
 
 permissions:
   contents: write        # créer la Release
@@ -42,6 +42,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref_name }}
+          # Historique complet : les notes de version reprennent le message du
+          # tag annoté, qui n'est pas récupéré par un clone superficiel.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -75,7 +78,15 @@ jobs:
         shell: bash
         run: |
           empreinte=$(cut -d' ' -f1 dist/TransComp.exe.sha256)
-          cat > notes.md <<NOTES
+          # Ce qui change d'une version à l'autre est écrit dans le message du
+          # tag annoté : les notes le reprennent telles quelles, et s'en
+          # passent si le tag n'en porte pas.
+          changements=$(git for-each-ref "refs/tags/$VERSION" --format='%(contents)')
+          : > notes.md
+          if [ -n "$changements" ]; then
+            printf '%s\n\n' "$changements" >> notes.md
+          fi
+          cat >> notes.md <<NOTES
           Exécutable Windows de TransComp, version \`${VERSION#v}\`.
 
           Aucune installation : le fichier se pose où l'on veut et se lance par

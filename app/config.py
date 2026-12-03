@@ -34,7 +34,7 @@ APP_DESCRIPTION = "Saisie des transports — FICHCOMP Transports ATIH (psychiatr
 # Versionnement par millésime : l'année de la campagne ATIH, puis le rang de
 # la livraison dans cette année. Un recueil PMSI vit au rythme des campagnes,
 # pas à celui des numéros de version.
-APP_VERSION = "2026-1"
+APP_VERSION = "2026-2"
 
 # Icône de l'application (Material Icons). Un véhicule de transport de
 # personnes, pas de marchandises. Le glyphe « ambulance » de Material Symbols
