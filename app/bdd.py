@@ -106,9 +106,9 @@ def initialiser() -> None:
         # Journal classique, et non WAL. Le mode WAL s'appuie sur une zone de
         # mémoire partagée entre processus : il ne fonctionne pas quand la base
         # est posée sur un partage réseau, où elle peut même refuser de
-        # s'ouvrir. Le réglage étant inscrit dans le fichier lui-même, il faut
-        # le poser à chaque démarrage, sans quoi une base créée par une version
-        # antérieure resterait en WAL.
+        # s'ouvrir. Le réglage est inscrit dans le fichier de base, et non dans
+        # le programme : on le pose donc à chaque ouverture, pour qu'aucune
+        # base ne puisse se retrouver en WAL par un autre chemin.
         conn.execute("PRAGMA journal_mode = DELETE")
         conn.executescript(SCHEMA)
 
