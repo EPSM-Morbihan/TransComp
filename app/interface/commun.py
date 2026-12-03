@@ -446,7 +446,9 @@ async def choisir_dossier(depart: str = "") -> str | None:
         )
         ui.label(
             "Cliquez pour entrer dans un dossier. Le chemin ci-dessus reste "
-            "modifiable : le dernier dossier sera créé s'il n'existe pas encore."
+            "modifiable : tapez-le et appuyez sur Entrée pour vous y rendre — "
+            "c'est la façon d'atteindre un partage réseau qui n'a pas de lettre "
+            "de lecteur. Le dernier dossier sera créé s'il n'existe pas encore."
         ).classes("text-xs text-slate-500 leading-snug")
         with ui.row().classes("w-full justify-end gap-2 pt-1"):
             ui.button("Annuler", on_click=lambda: fenetre.submit(None)).props(
@@ -495,6 +497,13 @@ async def choisir_dossier(depart: str = "") -> str | None:
                 )
             for enfant in enfants:
                 rang(enfant, enfant.name, "folder")
+
+    def saisir() -> None:
+        """Se rend au chemin tapé : le seul chemin vers un partage sans lettre."""
+        valeur = champ.value.strip().strip('"')
+        aller(Path(valeur) if valeur else None)
+
+    champ.on("keydown.enter", saisir)
 
     aller(courant)
     # Le dialogue est rangé par NiceGUI dans la mise en page du client, qui
